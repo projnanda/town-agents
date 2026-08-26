@@ -130,6 +130,68 @@ export const AGENTS = {
     ],
   },
 
+  "color-tools": {
+    name: "Color Tools",
+    title: "Color Tools Agent",
+    kind: "agent",
+    description: "Converts colors between hex and RGB and reports relative luminance for contrast decisions.",
+    tools: [
+      {
+        name: "hex_to_rgb",
+        description: "Convert a #rrggbb hex color to RGB channels and relative luminance.",
+        inputSchema: { type: "object", properties: { hex: { type: "string" } }, required: ["hex"] },
+        run({ hex }) {
+          const m = String(hex ?? "").match(/^#?([0-9a-fA-F]{6})$/);
+          if (!m) return { error: "expected a #rrggbb hex color" };
+          const n = parseInt(m[1], 16);
+          const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+          const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+          const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+          return { r, g, b, luminance: Math.round(lum * 1000) / 1000 };
+        },
+      },
+      {
+        name: "rgb_to_hex",
+        description: "Convert RGB channels (0-255) to a #rrggbb hex color.",
+        inputSchema: { type: "object", properties: { r: { type: "number" }, g: { type: "number" }, b: { type: "number" } }, required: ["r", "g", "b"] },
+        run({ r, g, b }) {
+          const clamp = (v) => Math.max(0, Math.min(255, Math.round(Number(v))));
+          const h = (v) => clamp(v).toString(16).padStart(2, "0");
+          return { hex: `#${h(r)}${h(g)}${h(b)}` };
+        },
+      },
+    ],
+  },
+
+  "epoch-time": {
+    name: "Epoch Time",
+    title: "Epoch Time Agent",
+    kind: "agent",
+    description: "Converts between Unix epoch seconds and ISO 8601 timestamps.",
+    tools: [
+      {
+        name: "to_iso",
+        description: "Convert Unix epoch seconds to an ISO 8601 UTC timestamp.",
+        inputSchema: { type: "object", properties: { epoch: { type: "number" } }, required: ["epoch"] },
+        run({ epoch }) {
+          const n = Number(epoch);
+          if (!Number.isFinite(n)) return { error: "epoch must be a number" };
+          return { epoch: n, iso: new Date(n * 1000).toISOString() };
+        },
+      },
+      {
+        name: "to_epoch",
+        description: "Convert an ISO 8601 timestamp to Unix epoch seconds.",
+        inputSchema: { type: "object", properties: { iso: { type: "string" } }, required: ["iso"] },
+        run({ iso }) {
+          const ms = Date.parse(String(iso ?? ""));
+          if (Number.isNaN(ms)) return { error: "could not parse timestamp" };
+          return { iso, epoch: Math.floor(ms / 1000) };
+        },
+      },
+    ],
+  },
+
   "haiku-smith": {
     name: "Haiku Smith",
     title: "Haiku Smith Agent",
